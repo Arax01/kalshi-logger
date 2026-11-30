@@ -445,5 +445,72 @@ class MigrateTests(unittest.TestCase):
         self.assertEqual(migrate.import_from_laptop(out, server_db), 1)
         self.assertFalse(server_db.exists())
 
+
+class HeartbeatTests(unittest.TestCase):
+    def setUp(self):
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from kalshi_logger import config, db, heartbeat
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.saved = (heartbeat.STATE_FILE, config.PID_FILE, db.connect, heartbeat.send)
+        heartbeat.STATE_FILE = d / "state.json"
+        config.PID_FILE = d / "logger.pid"
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(db.SCHEMA.replace("PRAGMA journal_mode=WAL;", ""))
+        db.connect = lambda: self.conn
+        self.sent = []
+        heartbeat.send = lambda text: self.sent.append(text) or True
+
+    def tearDown(self):
+        from kalshi_logger import config, db, heartbeat
+        heartbeat.STATE_FILE, config.PID_FILE, db.connect, heartbeat.send = self.saved
+        self.tmp.cleanup()
+
+    def _write(self, ts):
+        self.conn.execute("INSERT INTO crypto_fv(ts, market_id) VALUES(?, 1)", (ts,))
+
+    def test_disk_forecast(self):
+        from kalshi_logger.heartbeat import disk_forecast
+        gb = 1e9
+        hist = [[0, 10 * gb], [86400, 11 * gb]]          # 1 GB a day
+        full, warn = disk_forecast(hist, 11 * gb, 25 * gb, 86400)
+        self.assertAlmostEqual(full, 14.0)
+        self.assertAlmostEqual(warn, 6.5)                 # 70% of 25 GB = 17.5 GB
+        self.assertEqual(disk_forecast(hist[:1], 11 * gb, 25 * gb, 86400), (None, None))
+
+    def test_alert_after_two_hours_repeats_every_six_and_clears(self):
+        from kalshi_logger import heartbeat
+        t0 = 1_800_000_000
+        self._write(t0)
+        heartbeat.run_check(now=t0 + 3600)                # 1 hour: fine
+        self.assertEqual(self.sent, [])
+        heartbeat.run_check(now=t0 + 2 * 3600 + 60)       # over 2 hours: alert
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("no data written", self.sent[0])
+        heartbeat.run_check(now=t0 + 4 * 3600)            # still down: no repeat yet
+        self.assertEqual(len(self.sent), 1)
+        heartbeat.run_check(now=t0 + 8 * 3600 + 120)      # 6 hours after the alert: repeat
+        self.assertEqual(len(self.sent), 2)
+        self._write(t0 + 9 * 3600)
+        heartbeat.run_check(now=t0 + 9 * 3600 + 60)       # writing again
+        self.assertEqual(len(self.sent), 3)
+        self.assertIn("writing again", self.sent[2])
+        heartbeat.run_check(now=t0 + 9 * 3600 + 120)
+        self.assertEqual(len(self.sent), 3)
+
+    def test_daily_text(self):
+        import time
+        from kalshi_logger import heartbeat
+        now = int(time.time())
+        self._write(now - 600)
+        self._write(now - 300)
+        text = heartbeat.daily_text(self.conn, now=now, state={})
+        self.assertIn("Rows logged in the last 24 h: **2**", text)
+        self.assertIn("crypto fair values 2", text)
+        self.assertIn("GB free", text)
+
 if __name__ == "__main__":
     unittest.main()

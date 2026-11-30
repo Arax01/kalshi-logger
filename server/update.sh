@@ -25,7 +25,8 @@ if ! .venv/bin/python -m unittest discover -q tests; then
     exit 1
 fi
 changed_units=""
-for f in kalshi-logger.service kalshi-backup.service kalshi-backup.timer; do
+for f in kalshi-logger.service kalshi-backup.service kalshi-backup.timer kalshi-heartbeat.service \
+         kalshi-heartbeat.timer kalshi-watchdog.service kalshi-watchdog.timer; do
     cmp -s "server/${f}" "/etc/systemd/system/${f}" || changed_units="${changed_units} ${f}"
 done
 cmp -s server/add-key.sh /usr/local/bin/kalshi-add-key || changed_units="${changed_units} add-key.sh"

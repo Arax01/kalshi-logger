@@ -210,6 +210,40 @@ values and paper orders placed, with no errors.
 
 ---
 
+## Discord heartbeat and alerts (5 minutes)
+
+The server can post to a Discord channel of your choice:
+- **Every day at 8 a.m. Pacific:** a heartbeat with the rows logged in the last 24 hours (by type),
+  the last write time, whether the logger is running, disk space left and roughly how many days
+  until it fills (and until the 70% resize warning), any data gaps, and the last backup.
+- **If nothing has been written for 2 hours:** an alert. It's checked every 15 minutes and repeated
+  every 6 hours while the problem lasts, and a "writing again" message follows when it's fixed.
+
+These run on their own timers, separately from the logger, so they still alert if the logger has
+stopped.
+
+### Set it up
+
+1. **Create a webhook in Discord:**
+   1. In your Discord server, open **Server Settings**, then **Integrations**, then **Webhooks**,
+      then **New Webhook**.
+   2. Name it `Kalshi logger`, and choose the channel to post in.
+   3. Click **Copy Webhook URL**.
+2. Double-click **`setup_discord.bat`** and paste the URL (right-click pastes; it won't show on
+   screen). It sends a test message and today's heartbeat right away.
+
+**What the webhook URL allows:** posting messages to that one channel, and nothing else. It is
+stored only on the server, in a file only the logger's user can read. If it ever leaks, delete the
+webhook in Discord and run `setup_discord.bat` with a new one.
+
+**One limit:** if the whole server is off or unreachable, it can't send anything. A missing 8 a.m.
+heartbeat is the sign to run `server_status.bat`.
+
+If you set up the server before this feature existed, first run `update_server.bat`, then
+`setup_server.bat` once (it adds the new timers; it's safe to run again), then `setup_discord.bat`.
+
+---
+
 ## Everyday use (all double-clicks on your laptop)
 
 | File | What it does |
@@ -219,6 +253,7 @@ values and paper orders placed, with no errors.
 | `get_reports.bat` | Just downloads the latest reports and opens the folder. The daily and weekly reports are written automatically on the server. |
 | `update_server.bat` | After you merge a pull request: updates the server (see below). |
 | `restore_backup.bat` | Restores the database from a backup (see below). |
+| `setup_discord.bat` | Connects (or changes) the Discord heartbeat and alerts (see above). |
 
 The old `start.bat`, `stop.bat`, `status.bat` and `report.bat` are for the laptop logger, which is
 retired.

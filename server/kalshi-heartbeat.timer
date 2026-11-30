@@ -1,0 +1,9 @@
+[Unit]
+Description=Send the Kalshi logger heartbeat to Discord every day at 8 a.m. Pacific
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
