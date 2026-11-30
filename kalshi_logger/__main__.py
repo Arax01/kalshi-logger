@@ -10,6 +10,7 @@
     python -m kalshi_logger calibration    sample historical trades (resumable), then write the calibration study
     python -m kalshi_logger calibration --rerun   pre-registered clean re-test (see docs/preregistration-...)
     python -m kalshi_logger resting    resting-order study (replays history; needs calibration first)
+    python -m kalshi_logger heartbeat daily|check|test   Discord heartbeat and stale-data alert (server timers)
     python -m kalshi_logger check      quick live check that Kalshi's public API answers (used by server setup)
     python -m kalshi_logger export-for-server     laptop side of move_to_server.bat
     python -m kalshi_logger import-from-laptop    server side of move_to_server.bat
@@ -93,6 +94,14 @@ def main(argv):
             rest_study.pull(db.connect())
         print("Wrote", rest_study.write_report(db.connect()))
         return 0
+    if cmd == "heartbeat":
+        from . import heartbeat
+        what = argv[2] if len(argv) > 2 else "daily"
+        if what == "test":
+            ok = heartbeat.send("👋 Test from your Kalshi logger server: Discord alerts are connected.")
+            print("Sent." if ok else "Not sent (see the message above).")
+            return 0 if ok else 1
+        return heartbeat.run_check() if what == "check" else heartbeat.run_daily()
     if cmd == "check":
         from . import http
         data = http.kalshi.get("/markets", {"limit": 5, "status": "open"})

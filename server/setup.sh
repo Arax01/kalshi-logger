@@ -4,7 +4,8 @@
 #
 # What it does: Pacific time; system packages; SSH key login only; a firewall with only SSH open;
 # automatic security updates; swap; a 'kalshi' user that runs the logger; read-only GitHub access to
-# download the code; tests and a live check; the logger service and the daily backup timer.
+# download the code; tests and a live check; the logger service, the daily backup timer, and the Discord
+# heartbeat and stale-data alert timers.
 # The logger itself only starts once a database is in place (move_to_server.bat or restore_backup.bat).
 set -euo pipefail
 
@@ -135,7 +136,9 @@ as_app "${APP_DIR}/.venv/bin/pip" install --quiet -r "${APP_DIR}/requirements.tx
 
 step "9/9 Logger service, daily backup timer and helper commands"
 install -m 644 "${APP_DIR}"/server/kalshi-logger.service "${APP_DIR}"/server/kalshi-backup.service \
-    "${APP_DIR}"/server/kalshi-backup.timer /etc/systemd/system/
+    "${APP_DIR}"/server/kalshi-backup.timer "${APP_DIR}"/server/kalshi-heartbeat.service \
+    "${APP_DIR}"/server/kalshi-heartbeat.timer "${APP_DIR}"/server/kalshi-watchdog.service \
+    "${APP_DIR}"/server/kalshi-watchdog.timer /etc/systemd/system/
 install -m 755 "${APP_DIR}/server/add-key.sh" /usr/local/bin/kalshi-add-key
 cat > /etc/sudoers.d/kalshi <<'CONF'
 # The kalshi user may start, stop and restart the logger and run a backup, and nothing else as root.
@@ -144,8 +147,8 @@ CONF
 chmod 440 /etc/sudoers.d/kalshi
 visudo -cf /etc/sudoers.d/kalshi
 systemctl daemon-reload
-systemctl enable kalshi-logger.service kalshi-backup.timer
-systemctl start kalshi-backup.timer
+systemctl enable kalshi-logger.service kalshi-backup.timer kalshi-heartbeat.timer kalshi-watchdog.timer
+systemctl start kalshi-backup.timer kalshi-heartbeat.timer kalshi-watchdog.timer
 if [ -f "${APP_DIR}/data/kalshi.db" ]; then
     systemctl restart kalshi-logger.service
     echo "The logger is running."

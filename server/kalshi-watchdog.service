@@ -1,0 +1,13 @@
+[Unit]
+Description=Discord alert if the Kalshi logger stops writing data
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/home/kalshi/kalshi-logger/data/kalshi.db
+
+[Service]
+Type=oneshot
+User=kalshi
+Group=kalshi
+WorkingDirectory=/home/kalshi/kalshi-logger
+ExecStart=/home/kalshi/kalshi-logger/.venv/bin/python -m kalshi_logger heartbeat check
+Nice=5

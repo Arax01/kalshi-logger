@@ -1,0 +1,9 @@
+[Unit]
+Description=Check every 15 minutes that the Kalshi logger is still writing data
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

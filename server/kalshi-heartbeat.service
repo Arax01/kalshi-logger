@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily Discord heartbeat from the Kalshi logger
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/home/kalshi/kalshi-logger/data/kalshi.db
+
+[Service]
+Type=oneshot
+User=kalshi
+Group=kalshi
+WorkingDirectory=/home/kalshi/kalshi-logger
+ExecStart=/home/kalshi/kalshi-logger/.venv/bin/python -m kalshi_logger heartbeat daily
+Nice=5
